@@ -11,6 +11,7 @@ import type { View } from "../../../graph-render/src/view.ts";
 import type { ColumnRowsLike } from "../source/synthetic-columns.ts";
 import type { ShownError } from "../state/errors.ts";
 import type { Studio } from "../studio/studio.ts";
+import type { HostTheme } from "./theme.ts";
 
 /** Bumped on a breaking change only; an addition is detected with `"name" in el`. */
 export const HOST_API = 2;
@@ -72,6 +73,17 @@ export interface GraphStudioHost {
   resolve: Resolve | null;
   /** Forgets the cached preview of `id`, and asks again where it is shown. */
   invalidate(id: string): void;
+  /**
+   * The page's own colours over the studio's (`host/theme.ts`); `null`, the default, draws the
+   * theme the user picked. Never saved: the user's choice is as it was when this goes back to
+   * `null`. An addition, so a host feature-tests it with `"theme" in el`. Setting a value that is
+   * neither `null` nor an object with a scheme throws a `TypeError`.
+   *
+   * Caveat: a colour the painter cannot read (`oklch()`, `color-mix()`, `var()`, over 64
+   * characters) is dropped and its field keeps the studio's default, without a report. A host
+   * resolves its colours to `#rrggbb`, `rgb()` or `rgba()` first.
+   */
+  theme: HostTheme | null;
 }
 
 export interface GraphStudioElement extends HTMLElement, GraphStudioHost {

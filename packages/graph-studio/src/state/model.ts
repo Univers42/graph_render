@@ -2,6 +2,7 @@
  * Everything the studio's chrome reads, as one value in one store. Replaced, never
  * edited: a reader holding the old value still holds what was true when it read it.
  */
+import type { HostTheme } from "../host/theme.ts";
 import type { AnalysisReport, Catalog, GraphSummary, LayoutParamSpec } from "../motor/protocol.ts";
 import type { GraphMeta } from "../source/meta.ts";
 import type { ShownError } from "./errors.ts";
@@ -80,6 +81,8 @@ export interface StudioState {
   readonly clipboard: string;
   /** Nodes an animation has shown, in ingest order; null when none is under way or kept. Never saved. */
   readonly reveal: number | null;
+  /** The host's colours, or null for the theme the user picked (`host/theme.ts`). Never saved. */
+  readonly hostTheme: HostTheme | null;
 }
 
 /** The console keeps this many entries; older ones are dropped, oldest first. */
@@ -89,7 +92,7 @@ export function initialState(settings: Settings = DEFAULT_SETTINGS): StudioState
   return {
     settings, catalog: null, graph: null, meta: null, run: null, analysis: null,
     busy: [], error: null, log: [], selected: -1, selection: [], clipboard: "", reveal: null,
-    layoutCalls: 0, runFilter: "", runParams: "", schemas: {},
+    layoutCalls: 0, runFilter: "", runParams: "", schemas: {}, hostTheme: null,
   };
 }
 

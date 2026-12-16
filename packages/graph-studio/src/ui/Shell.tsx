@@ -4,10 +4,10 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 
-import { isLightTheme } from "../../../graph-render/src/look/themes.ts";
 import type { View } from "../../../graph-render/src/view.ts";
 import type { NodePreview } from "../host/contract.ts";
 import type { Previews } from "../host/previews.ts";
+import { isLightLook } from "../host/theme.ts";
 import type { LiveBridge } from "../motor/bridge.ts";
 import type { AnalysisReport } from "../motor/protocol.ts";
 import type { GraphMeta } from "../source/meta.ts";
@@ -39,7 +39,11 @@ export interface ShellProps {
   readonly bar: Pick<LiveBridge, "bar" | "onBar">;
   /** What the host said about the hovered and the inspected node (`host/previews.ts`). */
   readonly previews: Pick<Previews, "subscribe" | "shown">;
+  /** `minimal` starts with the controls shut and a quick bar over them; `full`, the default, is the studio's own. */
+  readonly chrome?: Chrome;
 }
+
+export type Chrome = "full" | "minimal";
 
 interface NodeMenuOpening {
   readonly view: Pick<ShellProps["view"], "on" | "camera" | "position">;
@@ -81,6 +85,7 @@ interface Slices {
   readonly busy: readonly Running[];
   readonly failure: ShownError | null;
   readonly selected: number;
+  readonly light: boolean;
 }
 
 /**
@@ -98,6 +103,7 @@ function useSlices(studio: Studio): Slices {
     busy: useStudioSelector(studio, (state) => state.busy),
     failure: useStudioSelector(studio, (state) => state.error),
     selected: useStudioSelector(studio, (state) => state.selected),
+    light: useStudioSelector(studio, (state) => isLightLook(state.settings.appearance, state.hostTheme)),
   };
 }
 
@@ -109,13 +115,13 @@ function useInspected(previews: ShellProps["previews"], meta: GraphMeta | null, 
 }
 
 export function Shell(props: ShellProps): ReactElement {
-  const { studio, view, keys, bar, previews } = props;
-  const { settings, meta, analysis, selection, run, busy, failure, selected } = useSlices(studio);
+  const { studio, view, keys, bar, previews, chrome } = props;
+  const { settings, meta, analysis, selection, run, busy, failure, selected, light } = useSlices(studio);
   const inspected = useInspected(previews, meta, selected);
   const [consoleOpen, setOpen] = useState(false);
   const [helpOpen, setHelp] = useState(false);
   const toggleHelp = useCallback(() => setHelp((open) => !open), []);
-  const [dockOpen, setDock] = useState(true);
+  const [dockOpen, setDock] = useState(chrome !== "minimal");
   const toggleDock = useCallback(() => setDock((open) => !open), []);
   const searchInput = useRef<HTMLInputElement | null>(null);
   const focusSearch = useCallback(() => searchInput.current?.focus(), []);
@@ -129,14 +135,14 @@ export function Shell(props: ShellProps): ReactElement {
   useShortcuts({ studio, busy: busy.length > 0, keys, consoleOpen, setConsole, focusSearch, toggleHelp, helpOpen });
   const closeConsole = useCallback(() => setConsole(false), [setConsole]);
   return (
-    <div className="gs-chrome" data-theme={isLightTheme(settings.appearance.theme) ? "light" : "dark"}>
+    <div className="gs-chrome" data-theme={light ? "light" : "dark"}>
       <ProgressBar bar={bar.bar} onBar={bar.onBar} />
       <div className="gs-left">
         <Search studio={studio} meta={meta} text={settings.filter.text} inputRef={searchInput} />
         <Inspector studio={studio} meta={meta} selected={selected} analysis={analysis} selection={selection} view={view} preview={inspected} />
       </div>
       <Toast studio={studio} busy={busy} error={failure} />
-      <Dock studio={studio} bar={bar} open={dockOpen} onToggle={toggleDock} />
+      <Dock studio={studio} bar={bar} open={dockOpen} onToggle={toggleDock} minimal={chrome === "minimal"} />
       <div className="gs-bottom-left">
         <Legend meta={meta} settings={settings} analysis={analysis} />
         <Hud run={run} view={view} />

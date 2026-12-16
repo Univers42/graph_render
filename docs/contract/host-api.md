@@ -32,6 +32,11 @@ interface GraphStudioHost {
   readonly selectedIds: readonly string[];
   resolve: ((id: string, signal: AbortSignal) => Promise<NodePreview>) | null;  // set by the host
   invalidate(id: string): void;                          // forgets id's cached preview and asks again
+  theme: HostTheme | null;                               // the page's colours over the studio's; null: the user's theme
+}
+interface HostTheme {                                    // every colour optional; a missing one keeps the studio's
+  scheme: "light" | "dark";                              // which chrome, and which base theme the colours go over
+  background?: string; edge?: string; edgeLit?: string; ring?: string; rim?: string; label?: string; labelHalo?: string;
 }
 interface GraphStudioElement extends HTMLElement, GraphStudioHost {}  // plus @internal studio, view, stopMotor, watchdogBoundMs
 interface NodePreview { title: string; text?: string; icon?: string }
@@ -74,6 +79,35 @@ worker or a backend.
   `element.invalidate(id)`.
 - When `resolve` is `null`, the card shows `label`, `kind` and `path` from the node's own metadata, as
   today.
+
+## Theme and chrome: the studio in the page's own look
+
+Added 2026-12-16, additive: `hostApi` stays 2, and a host detects it with `"theme" in el`.
+
+- **`element.theme`** hands the painter the page's colours (`packages/graph-studio/src/host/theme.ts`).
+  `null`, the default, draws the theme the user picked. It is state and never a setting: it is not
+  saved, exported or recalled, and the user's own theme is exactly as it was when the host sets
+  `null` again (`tests/host-theme.test.ts`, "never enters the settings").
+- A colour is used only if it is a string of at most 64 characters, holds no `url(`, `var(` or
+  `expression`, reads back the same from a 2D context over two different reset values, and is in a
+  form the painter reads (`#rrggbb`, `rgb()`, `rgba()`). Any other colour is dropped and its field
+  keeps the studio's default. So a host resolves `color-mix()`, `oklch()` and custom properties to
+  `rgb()` or `rgba()` before it hands them over; the studio does not do it, and does not report a
+  dropped colour.
+- A value that is neither `null` nor an object with a `scheme` throws a `TypeError` from the
+  setter. Set before the element is defined, the same value is reported through `reportError` and
+  the studio starts unthemed.
+- **The panels** take the page's look from custom properties set on the element, which inherit into
+  the shadow root: `--graph-studio-panel`, `-panel-2`, `-border`, `-text`, `-muted`, `-accent`,
+  `-on-accent`, `-danger`, `-radius`, `-shadow` and `-font`. One that is not set keeps the value in
+  `styles/studio.css.ts`. Nothing a host supplies is ever written into the studio's stylesheet.
+- **`chrome="minimal"`**, an attribute read at mount: the controls start shut under a quick bar of
+  three named choices (Shape, Colour by, Size by), each of which runs the action the full controls
+  run. Without the attribute the chrome is the studio's own.
+
+What it does not do: node colours stay the studio's palette (ten fixed hues by group, kind or tag),
+the backdrop a user picks under Display (flat, aurora) still goes over the host's background, and
+the `chrome` attribute is not watched after mount.
 
 ## The embed example (`app/embed.html`)
 

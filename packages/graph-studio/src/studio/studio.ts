@@ -7,6 +7,7 @@ import { studioActions } from "../actions/all.ts";
 import type { ForceLink } from "../actions/forces.ts";
 import type { Save, StudioContext } from "../actions/context.ts";
 import type { OpenVia } from "../host/contract.ts";
+import type { HostTheme } from "../host/theme.ts";
 import { type Args, type Outcome, type RawArgs, type Registry, type Resolved, createRegistry } from "../actions/registry.ts";
 import { formatCommand, parseCommand } from "../console/parse.ts";
 import { type MotorClient, MotorFailure } from "../motor/client.ts";
@@ -47,6 +48,11 @@ export interface Studio {
   note: (reason: string) => void;
   /** One line in the log that no command asked for and that is news, not a failure. */
   tell: (line: string) => void;
+  /**
+   * Draws under the host's theme, or under the theme the user picked again when given null.
+   * It is state and never a setting: nothing a host hands over is saved, exported or recalled.
+   */
+  retheme(host: HostTheme | null): void;
   /** Opens the motor and, unless `draw` is false, draws the settings' source. */
   start(draw?: boolean): Promise<LogEntry>;
   neighbours(node: number): readonly number[];
@@ -217,6 +223,11 @@ function contextOf(deps: StudioDeps, store: Store<StudioState>, registry: () => 
   };
 }
 
+function retheme(store: Store<StudioState>, context: StudioContext, host: HostTheme | null): void {
+  store.update((state) => ({ ...state, hostTheme: host }));
+  context.look(store.get().settings);
+}
+
 export function createStudio(deps: StudioDeps): Studio {
   const store = createStore(initialState(deps.settings));
   // Subscribed before the host's own watchers, so a new graph's session has the saved knobs
@@ -236,6 +247,7 @@ export function createStudio(deps: StudioDeps): Studio {
       const command = parseCommand(text, registry);
       return registry.resolve(command.id, command.raw, store.get());
     }),
+    retheme: (host) => retheme(store, context, host),
     start: (draw = true) => start(desk, draw),
     note: (reason) => note(store, desk, reason),
     tell: (line) => { logLine(store, desk, { command: "forces.gpu", message: line, error: null }); },

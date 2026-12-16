@@ -9,11 +9,14 @@
  * something in it has the focus, which is what a page that embeds it next to its own
  * inputs wants. `remember` reopens the last graph the page drew; without it the element
  * draws nothing until its host calls `loadGraph` (`docs/contract/host-api.md`).
+ * `chrome="minimal"` starts with the controls shut under a quick bar of named choices, and the
+ * `theme` property draws in the page's own colours (same file, "Theme and chrome").
  */
 import type { View } from "../../graph-render/src/view.ts";
 import { type Deltas, createDeltas } from "./actions/batch.ts";
 import { emit } from "./host/events.ts";
 import { HOST_API, type GraphStudioElement, type LoadResult, type Resolve } from "./host/contract.ts";
+import { type HostTheme, colourCheckOf, readHostTheme } from "./host/theme.ts";
 import { SILENCE_MS } from "./motor/watchdog.ts";
 import { type Mounted, type StudioElementOptions, mount, unmount } from "./mount.ts";
 import type { ColumnRowsLike } from "./source/synthetic-columns.ts";
@@ -27,6 +30,7 @@ export { HOST_API, OPEN_VIAS } from "./host/contract.ts";
 export type {
   GraphStudioElement, GraphStudioHost, HostEvents, LoadResult, NodePreview, OpenVia, Resolve,
 } from "./host/contract.ts";
+export type { HostColour, HostScheme, HostTheme } from "./host/theme.ts";
 /** What `loadColumns` takes and the two strides a host fills it at, from the one file a host may
  *  import (`app/eslint.config.js`). The strides are the contract's
  *  (`docs/contract/ingest-columns.md:22-37`): eight `u32` columns per node and per edge. */
@@ -40,6 +44,19 @@ function isResolve(value: unknown): value is Resolve {
   return typeof value === "function";
 }
 
+/** A plain property a host set before the element was defined, taken off the element. */
+function taken(element: HTMLElement, name: string): unknown {
+  if (!Object.hasOwn(element, name)) return undefined;
+  const early: unknown = Reflect.get(element, name);
+  Reflect.deleteProperty(element, name);
+  return early;
+}
+
+/** Each colour is tried on a 2D context of its own, as the painter will read it (`host/theme.ts`). */
+function themeRead(value: unknown): HostTheme | null {
+  return readHostTheme(value, colourCheckOf(document.createElement("canvas").getContext("2d")));
+}
+
 function notConnected(): Promise<never> {
   return Promise.reject(new DOMException("<graph-studio> is not in a document", "InvalidStateError"));
 }
@@ -51,18 +68,24 @@ function notConnected(): Promise<never> {
 class GraphStudio extends HTMLElement implements GraphStudioElement {
   #mounted: Mounted | null = null;
   #resolve: Resolve | null = null;
+  #theme: HostTheme | null = null;
   readonly hostApi = HOST_API;
 
   /**
-   * WHY: a host that set `resolve` before the element was defined set a plain property on the
-   * element, which hides this class's accessor; it is taken back through the setter (verdict 12).
+   * WHY: a host that set `resolve` or `theme` before the element was defined set a plain property
+   * on the element, which hides this class's accessor; it is taken back here (verdict 12).
+   * WHY the theme's refusal is reported and not thrown: a throw in a constructor fails the
+   * upgrade, and the page would get no studio at all instead of one in its own colours.
    */
   constructor() {
     super();
-    if (!Object.hasOwn(this, "resolve")) return;
-    const early: unknown = Reflect.get(this, "resolve");
-    Reflect.deleteProperty(this, "resolve");
-    this.resolve = isResolve(early) ? early : null;
+    const resolve = taken(this, "resolve");
+    this.#resolve = isResolve(resolve) ? resolve : null;
+    try {
+      this.#theme = themeRead(taken(this, "theme"));
+    } catch (error) {
+      reportError(error);
+    }
   }
 
   protected get options(): StudioElementOptions {
@@ -83,6 +106,16 @@ class GraphStudio extends HTMLElement implements GraphStudioElement {
 
   set resolve(value: Resolve | null) {
     this.#resolve = isResolve(value) ? value : null;
+  }
+
+  get theme(): HostTheme | null {
+    return this.#theme;
+  }
+
+  /** Throws a `TypeError`, and keeps the theme it had, for a value that is no theme at all. */
+  set theme(value: HostTheme | null) {
+    this.#theme = themeRead(value);
+    this.#mounted?.studio.retheme(this.#theme);
   }
 
   get selectedIds(): readonly string[] {
@@ -128,7 +161,9 @@ class GraphStudio extends HTMLElement implements GraphStudioElement {
   }
 
   connectedCallback(): void {
-    this.#mounted ??= mount(this, this.options, () => this.#resolve);
+    if (this.#mounted !== null) return;
+    this.#mounted = mount(this, this.options, () => this.#resolve);
+    if (this.#theme !== null) this.#mounted.studio.retheme(this.#theme);
   }
 
   disconnectedCallback(): void {

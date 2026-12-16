@@ -7,8 +7,6 @@
 import { frameFrom } from "../../../graph-render/src/frame.ts";
 import { decodeSnapshot } from "../../../graph-render/src/snapshot/decode.ts";
 import { styleFrom } from "../../../graph-render/src/style.ts";
-import { backdropTheme } from "../../../graph-render/src/look/backdrop.ts";
-import { isLightTheme, themeNamed } from "../../../graph-render/src/look/themes.ts";
 import type { View } from "../../../graph-render/src/view.ts";
 import type { Outcome } from "../actions/registry.ts";
 import { policyOf } from "../look/labelPolicy.ts";
@@ -24,6 +22,7 @@ import { showFresh } from "./carry.ts";
 import { fitResults } from "./fitResults.ts";
 import { type Before, type Held, beforeOf, clear } from "./pipeline/clear.ts";
 import { type StyleIn, sameStyleIn } from "./pipeline/styleIn.ts";
+import { type ShowTheme, createThemer } from "./pipeline/theme.ts";
 import { type Plan, heldBack, heldNote, planOf } from "./plan.ts";
 import { summaryOf } from "./runSummary.ts";
 import { schemaOf } from "./schema.ts";
@@ -61,6 +60,8 @@ interface Rig extends PipelineDeps {
   held: Held | null;
   /** The look the view was last given; `null` before the first. */
   shown: Appearance | null;
+  /** Gives the view its theme, the host's when there is one (`pipeline/theme.ts`). */
+  readonly showTheme: ShowTheme;
   /** What the view's style was last made of; `null` before the first. */
   styled: StyleIn | null;
   /**
@@ -107,9 +108,7 @@ function restyle(rig: Rig, look: Settings): void {
 
 function showLook(rig: Rig, look: Settings): void {
   const { appearance, filter, groups } = look;
-  if (rig.shown?.theme !== appearance.theme || rig.shown.background !== appearance.background) {
-    rig.view.setTheme(backdropTheme(themeNamed(appearance.theme), appearance.background, isLightTheme(appearance.theme)));
-  }
+  rig.showTheme(appearance, rig.store.get().hostTheme);
   if (rig.shown?.labels !== appearance.labels || rig.shown.textFade !== appearance.textFade) {
     rig.view.setLabels(policyOf(appearance));
   }
@@ -280,7 +279,7 @@ async function drawOut(rig: Rig, token: number, next: Settings): Promise<Outcome
 }
 
 export function createPipeline(deps: PipelineDeps): Pipeline {
-  const rig: Rig = { ...deps, held: null, shown: null, styled: null, generation: 0, running: 0 };
+  const rig: Rig = { ...deps, held: null, shown: null, styled: null, generation: 0, running: 0, showTheme: createThemer(deps.view) };
   return {
     apply: (next) => apply(rig, next),
     look: (next) => {

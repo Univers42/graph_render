@@ -11,32 +11,40 @@
  *
  * No backdrop-filter, no filter, no animation: each of them makes the browser recomposite
  * the canvas under the panels on every frame the graph draws.
+ *
+ * Every colour, the radius, the shadow and the typeface of the chrome is one of the `--gs-*`
+ * properties below, and each reads a `--graph-studio-*` property first: a host that sets those
+ * on the element (they inherit into the shadow root) gives the panels its own theme, and one
+ * that sets none gets the values written here (`docs/contract/host-api.md`, "Theme").
  */
 export const STUDIO_CSS = `
 .gs-chrome {
-  --gs-panel: #1e1e22;
-  --gs-panel-2: #26262b;
-  --gs-border: rgba(255,255,255,.08);
-  --gs-text: #dadada;
-  --gs-muted: #8e8e96;
-  --gs-accent: #8b7cf6;
-  --gs-danger: #e5484d;
-  --gs-radius: 8px;
+  --gs-panel: var(--graph-studio-panel, #1e1e22);
+  --gs-panel-2: var(--graph-studio-panel-2, #26262b);
+  --gs-border: var(--graph-studio-border, rgba(255,255,255,.08));
+  --gs-text: var(--graph-studio-text, #dadada);
+  --gs-muted: var(--graph-studio-muted, #8e8e96);
+  --gs-accent: var(--graph-studio-accent, #8b7cf6);
+  --gs-on-accent: var(--graph-studio-on-accent, #ffffff);
+  --gs-danger: var(--graph-studio-danger, #e5484d);
+  --gs-radius: var(--graph-studio-radius, 8px);
+  --gs-shadow: var(--graph-studio-shadow, 0 8px 24px rgba(0,0,0,.35));
+  --gs-font: var(--graph-studio-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 1;
   color: var(--gs-text);
-  font: 12px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 12px/1.45 var(--gs-font);
 }
 .gs-chrome[data-theme="light"] {
-  --gs-panel: #f6f6f4;
-  --gs-panel-2: #ecece9;
-  --gs-border: rgba(0,0,0,.10);
-  --gs-text: #2a2a2e;
-  --gs-muted: #6c6c74;
-  --gs-accent: #6c5ce0;
-  --gs-danger: #c62d33;
+  --gs-panel: var(--graph-studio-panel, #f6f6f4);
+  --gs-panel-2: var(--graph-studio-panel-2, #ecece9);
+  --gs-border: var(--graph-studio-border, rgba(0,0,0,.10));
+  --gs-text: var(--graph-studio-text, #2a2a2e);
+  --gs-muted: var(--graph-studio-muted, #6c6c74);
+  --gs-accent: var(--graph-studio-accent, #6c5ce0);
+  --gs-danger: var(--graph-studio-danger, #c62d33);
 }
 .gs-chrome *, .gs-chrome *::before, .gs-chrome *::after { box-sizing: border-box; }
 /* A class that sets display wins over the hidden attribute: a closed section stayed open. */
@@ -49,7 +57,7 @@ export const STUDIO_CSS = `
   background: var(--gs-panel);
   border: 1px solid var(--gs-border);
   border-radius: var(--gs-radius);
-  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  box-shadow: var(--gs-shadow);
 }
 .gs-left { position: absolute; top: 12px; left: 12px; width: 260px; display: flex; flex-direction: column; gap: 8px; }
 .gs-left .gs-panel { position: static; }
@@ -80,8 +88,8 @@ export const STUDIO_CSS = `
    so the badge and the thing it names share a colour. The leading gap is the space in the
    badge's own text (Hud.tsx), so the line reads the same to a screen as it does to an eye. */
 .gs-badge {
-  margin-right: 4px; padding: 0 4px; border: 1px solid var(--gs-accent, #a78bfa); border-radius: 3px;
-  color: var(--gs-accent, #a78bfa); font-size: 10px; line-height: 14px; letter-spacing: 0.04em;
+  margin-right: 4px; padding: 0 4px; border: 1px solid var(--gs-accent); border-radius: 3px;
+  color: var(--gs-accent); font-size: 10px; line-height: 14px; letter-spacing: 0.04em;
   cursor: help;
 }
 
@@ -100,7 +108,7 @@ export const STUDIO_CSS = `
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 .gs-btn:hover:not([disabled]) { border-color: var(--gs-accent); }
-.gs-btn[aria-pressed="true"] { background: var(--gs-accent); border-color: var(--gs-accent); color: #ffffff; }
+.gs-btn[aria-pressed="true"] { background: var(--gs-accent); border-color: var(--gs-accent); color: var(--gs-on-accent); }
 .gs-btn[disabled], .gs-input[disabled], .gs-select[disabled], .gs-range[disabled], .gs-check[disabled], .gs-forces [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .gs-btn:focus-visible, .gs-keymap-close:focus-visible, .gs-input:focus-visible, .gs-select:focus-visible, .gs-range:focus-visible, .gs-check:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 1px; }
 .gs-input, .gs-select {
@@ -135,6 +143,8 @@ export const STUDIO_CSS = `
 .gs-field > .gs-reason { grid-column: 1 / -1; padding: 0; }
 .gs-value { color: var(--gs-muted); font-variant-numeric: tabular-nums; }
 .gs-dock-body { overflow-y: auto; }
+/* The quick bar of a minimal chrome: three named choices, always in view above the controls. */
+.gs-quick { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--gs-border); }
 .gs-section-head { display: flex; align-items: center; width: 100%; justify-content: space-between; background: transparent; border: 0; border-radius: 0; color: var(--gs-muted); text-align: left; }
 .gs-section-body { padding-bottom: 6px; }
 .gs-actions { display: flex; flex-direction: column; gap: 2px; }
@@ -184,7 +194,7 @@ export const STUDIO_CSS = `
 .gs-progress-sweep { opacity: .45; transition: none; }
 .gs-progress-label {
   position: absolute; top: 5px; right: 12px; color: var(--gs-muted);
-  font: 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 11px/1 var(--gs-font);
 }
 
 /* The scrim takes the click that dismisses the menu; the canvas under it hears nothing. */

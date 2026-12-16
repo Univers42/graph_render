@@ -9,6 +9,7 @@ import type { Studio } from "../studio/studio.ts";
 import { ForcesPanel } from "./ForcesPanel.tsx";
 import { ActionForm } from "./ActionForm.tsx";
 import { LayoutParamsPanel } from "./LayoutParamsPanel.tsx";
+import { QuickBar } from "./QuickBar.tsx";
 import { drawnOf } from "./draft.ts";
 import { paramsKey } from "./paramSpecs.ts";
 import { useStudioState } from "./useStudio.ts";
@@ -23,6 +24,8 @@ export interface DockProps {
   readonly onToggle: () => void;
   /** The live loop's store, so the Forces section redraws when the worker answers. */
   readonly bar: Pick<LiveBridge, "bar" | "onBar">;
+  /** A quick bar of named choices stands over the head, which then reads "Customise". */
+  readonly minimal?: boolean;
 }
 
 interface SectionProps {
@@ -123,7 +126,7 @@ export function keepsShut(before: { readonly open: boolean; readonly name: strin
 const Body = memo(BodyOf, keepsShut);
 
 export function Dock(props: DockProps): ReactElement {
-  const { studio, open, onToggle, bar } = props;
+  const { studio, open, onToggle, bar, minimal = false } = props;
   // WHY it subscribes itself: every action's value and every reason is read off the whole
   // state, so the dock is redrawn by any change to it — but nothing else in the chrome is.
   const state = useStudioState(studio);
@@ -133,9 +136,10 @@ export function Dock(props: DockProps): ReactElement {
   };
   return (
     <div className="gs-panel gs-dock">
+      {minimal && <QuickBar studio={studio} state={state} />}
       <div className="gs-head">
         <button type="button" className="gs-btn gs-section-head" aria-expanded={open} aria-controls={BODY} onClick={onToggle}>
-          <span className="gs-head-name">Controls</span>
+          <span className="gs-head-name">{minimal ? "Customise" : "Controls"}</span>
           <span aria-hidden="true">{open ? "▾" : "▸"}</span>
         </button>
       </div>

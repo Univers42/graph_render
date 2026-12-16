@@ -24,13 +24,20 @@ test("every class selector starts with gs-, so the chrome cannot reach the host'
   assert.deepEqual(names.filter((name) => !name.startsWith("gs-")), []);
 });
 
-test("the two themes are the custom properties the panels read", () => {
-  assert.match(STUDIO_CSS, /\.gs-chrome\s*\{[^}]*--gs-panel:\s*#1e1e22/);
-  assert.match(STUDIO_CSS, /\.gs-chrome\[data-theme="light"\][^{]*\{[^}]*--gs-panel:\s*#f6f6f4/);
-  for (const name of ["--gs-panel-2", "--gs-border", "--gs-text", "--gs-muted", "--gs-accent", "--gs-danger", "--gs-radius"]) {
-    assert.ok(STUDIO_CSS.includes(`${name}:`), `${name} is never set`);
+const OWN = ["panel", "panel-2", "border", "text", "muted", "accent", "on-accent", "danger", "radius", "shadow", "font"];
+
+test("the two themes are the custom properties the panels read, the host's first", () => {
+  assert.match(STUDIO_CSS, /\.gs-chrome\s*\{[^}]*--gs-panel:\s*var\(--graph-studio-panel,\s*#1e1e22\)/);
+  assert.match(STUDIO_CSS, /\.gs-chrome\[data-theme="light"\][^{]*\{[^}]*--gs-panel:\s*var\(--graph-studio-panel,\s*#f6f6f4\)/);
+  for (const name of OWN) {
+    assert.ok(STUDIO_CSS.includes(`--gs-${name}: var(--graph-studio-${name}, `), `--gs-${name} does not read the host's first`);
   }
   assert.match(STUDIO_CSS, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
+test("no colour is written outside the properties a host can set", () => {
+  const rules = PLAIN.replace(/--gs-[\w-]+:[^;]+;/g, "");
+  assert.deepEqual(rules.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g) ?? [], []);
 });
 
 test("what is hidden is not displayed, whatever its class says about display", () => {

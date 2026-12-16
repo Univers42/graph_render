@@ -265,6 +265,7 @@ export function mount(host: HTMLElement, options: StudioElementOptions, resolver
     parts.root = root;
     root.render(createElement(Shell, {
       studio, view, keys: host.getAttribute("keys") === "page" ? window : host, bar: bridge, previews,
+      chrome: host.getAttribute("chrome") === "minimal" ? "minimal" : "full",
     }));
     const started = studio.start(host.hasAttribute("remember"));
     // The arrow, not the method: `watchSafeArea` holds this until unmount, and a bare method
