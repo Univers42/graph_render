@@ -50,6 +50,8 @@ export interface LabelInput {
   readonly widthOf: (node: number) => number;
   /** The sprite box height of a baked label, in CSS pixels (theme.labelHeight). */
   readonly height: number;
+  /** The scale the view fits the whole drawing at; absent, the zoom alone decides the fade. */
+  readonly fitScale?: number | undefined;
 }
 
 export const DEFAULT_POLICY: LabelPolicy = { threshold: 1.1, budget: 160 };
@@ -143,11 +145,26 @@ function place(input: LabelInput, node: number, alpha: number, out: { plan: Labe
   push(out.plan, node, keep ? 1 : alpha, { x: sx, y: top });
 }
 
+/**
+ * The zoom at which a weightless node's label starts to appear, the text-fade slider applied.
+ *
+ * The fade rations labels in a crowd. A graph with no more nodes than the label budget is not one,
+ * and at the scale the view fits it at its titles were drawn at a fraction of their opacity: a
+ * dark title at 0.4 on a light page reads at under 3:1. So for such a graph the threshold is
+ * lowered until a weightless label is opaque at the fitted view; zoomed out past the fit it fades
+ * as before, and a fit closer than the policy's own threshold changes nothing.
+ */
+function thresholdOf(input: LabelInput): number {
+  const { policy } = input;
+  const fits = input.fitScale !== undefined && input.style.rank.length <= policy.budget;
+  const base = fits ? Math.min(policy.threshold, (input.fitScale ?? 0) / (1 + FADE_SPAN)) : policy.threshold;
+  return base * fadeFactor(policy.fade ?? 0);
+}
+
 /** A planned label's opacity at the current zoom: forced and centred labels are opaque. */
 function alphaOf(input: LabelInput, node: number): number {
   if (input.lit !== null || input.style.placement === "centred") return 1;
-  const threshold = input.policy.threshold * fadeFactor(input.policy.fade ?? 0);
-  return zoomAlpha(input.camera.scale, input.style.weights[node] ?? 0, threshold);
+  return zoomAlpha(input.camera.scale, input.style.weights[node] ?? 0, thresholdOf(input));
 }
 
 /**
@@ -184,6 +201,7 @@ export function planLabels(input: LabelInput, plan: LabelPlan, occupancy: Occupa
   // whatever the scale, and the threshold never culls one.
   const centred = input.style.placement === "centred";
   const factor = fadeFactor(input.policy.fade ?? 0);
+  const threshold = thresholdOf(input);
   // Fading later than the default is the one thing that does cull a centred label, and it
   // culls the whole set together: the source has no per-label weight to rank by.
   if (centred && input.lit === null && input.camera.scale < input.policy.threshold * (factor - 1)) return;
@@ -193,7 +211,7 @@ export function planLabels(input: LabelInput, plan: LabelPlan, occupancy: Occupa
       if (input.lit[node] === 1) place(input, node, 1, out);
       continue;
     }
-    const alpha = centred ? 1 : zoomAlpha(input.camera.scale, weights[node] ?? 0, input.policy.threshold * factor);
+    const alpha = centred ? 1 : zoomAlpha(input.camera.scale, weights[node] ?? 0, threshold);
     // Rank is by weight, so every node after the first invisible one is invisible too.
     if (alpha <= 0.02) break;
     place(input, node, alpha, out);

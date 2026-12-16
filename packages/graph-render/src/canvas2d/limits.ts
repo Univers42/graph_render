@@ -24,7 +24,7 @@ import type { LoopState } from "./loop.ts";
  * the canvas itself and to at least a third of it. A host whose safe area has not been measured
  * yet says nothing, and `null` is the whole canvas.
  */
-export function safeOf(state: LoopState, viewport: Viewport): FitArea | null {
+export function safeOf(state: { readonly safe: FitArea | null }, viewport: Viewport): FitArea | null {
   const wanted = state.safe;
   if (wanted === null) return null;
   const width = Math.max(1, Math.min(wanted.width, viewport.width));

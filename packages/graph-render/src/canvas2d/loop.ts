@@ -3,13 +3,14 @@
  * nothing is scheduled while the view is parked (gate row `perf-idle`).
  */
 import { markNeighbourhood } from "../adjacency.ts";
-import type { Bounds, Camera, FitArea, Viewport, ZoomLimits } from "../camera.ts";
+import { type Bounds, type Camera, type FitArea, type Viewport, type ZoomLimits, fitCamera } from "../camera.ts";
 import type { Frame } from "../frame.ts";
 import { dimAt, fadeLevel } from "../fade.ts";
 import { type LabelInput, type LabelPlan, type LabelPolicy, type Occupancy, followLabels, planLabels } from "../labels.ts";
 import type { Scene } from "../scene.ts";
 import type { Theme } from "../theme.ts";
 import { type LayoutKey, layoutChanged } from "./layout-key.ts";
+import { safeOf } from "./limits.ts";
 import { type CrossFade, crossFading, paintCrossFade } from "./crossfade.ts";
 import type { PaintCounts } from "./input.ts";
 import { paintOverlay } from "./overlay.ts";
@@ -133,12 +134,30 @@ export function markMoved(state: LoopState): void {
  */
 const FOLLOW_FROM = 131_072;
 
+/** What `fitScaleOf` reads of the loop's state. */
+export interface Fitted {
+  readonly scene: { readonly style: { readonly rank: { readonly length: number } }; readonly bounds: Bounds | null };
+  readonly policy: LabelPolicy;
+  readonly viewport: Viewport;
+  readonly safe: FitArea | null;
+}
+
+/**
+ * The scale the view fits this drawing at, which labels.ts asks for only under the label budget.
+ * The bounds of a live frame are an O(n) scan (limits.ts), so a larger graph is not measured here.
+ */
+export function fitScaleOf(state: Fitted): number | undefined {
+  if (state.scene.style.rank.length > state.policy.budget) return undefined;
+  return fitCamera(state.scene.bounds, state.viewport, { area: safeOf(state, state.viewport) ?? undefined }).scale;
+}
+
 function labelInput(state: LoopState, focus: number): LabelInput {
   const { scene, sprites } = state;
   return {
     style: scene.style, x: state.x, y: state.y, extent: scene.extent, camera: state.camera,
     viewport: state.viewport, lit: focus >= 0 ? state.lit : null, policy: state.policy,
     widthOf: (node) => sprites.widthOf(scene.style.labels[node] ?? ""), height: state.theme.labelHeight,
+    fitScale: fitScaleOf(state),
   };
 }
 
