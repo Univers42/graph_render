@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio, everyday controls: a drawing of the proposal</title>
+<style>
+  /* The host's tokens, as the studio would receive them. Only these two blocks hold colours. */
+  :root {
+    --paper: #fbfbfa; --panel: #ffffff; --ink: #24262b; --muted: #6f737c;
+    --line: rgba(36, 38, 43, 0.13); --hover: rgba(36, 38, 43, 0.06); --accent: #2f6bd8;
+    --edge: rgba(36, 38, 43, 0.22); --shadow: 0 6px 24px rgba(20, 22, 28, 0.12);
+    --s1: #d9534f; --s2: #e08a2c; --s3: #c9a514; --s4: #3f9d63; --s5: #2f9bb5; --s6: #8a63d2;
+  }
+  [data-theme="dark"] {
+    --paper: #1b1c20; --panel: #25262b; --ink: #e4e5e9; --muted: #9a9ea8;
+    --line: rgba(228, 229, 233, 0.14); --hover: rgba(228, 229, 233, 0.08); --accent: #7aa7f5;
+    --edge: rgba(228, 229, 233, 0.24); --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    --s1: #ef7d79; --s2: #f0a455; --s3: #dcc04a; --s4: #6cc48d; --s5: #5fc1d8; --s6: #ab8cf0;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg#graph { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .edge { stroke: var(--edge); stroke-width: 1.2; }
+  .node { cursor: grab; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
+  .node.dragging { cursor: grabbing; transition: none; }
+  .node path { stroke: var(--paper); stroke-width: 2; }
+  .node.selected path { stroke: var(--ink); }
+  .node text { fill: var(--ink); font-size: 11px; text-anchor: middle; pointer-events: none; }
+  .node .icon { font-size: 13px; dominant-baseline: central; }
+  .node .pin { fill: var(--ink); stroke: var(--paper); stroke-width: 1.5; }
+  .dim { opacity: 0.14; }
+  .gone { opacity: 0; pointer-events: none; }
+  .bar, .legend, .count, .stylebar, .rules { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+  .bar { top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 10px; }
+  .bar label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .bar select, .bar input[type="search"], .stylebar select { height: 28px; padding: 0 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 7px; }
+  .bar input[type="search"] { width: 170px; }
+  .bar input[type="range"] { width: 96px; accent-color: var(--accent); }
+  .spacer { flex: 1; }
+  .btn { height: 28px; padding: 0 10px; background: transparent; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+  .btn:hover, .chip:hover, .legend button:hover { background: var(--hover); }
+  .chips { position: absolute; top: 66px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 26px; padding: 0 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 13px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .legend { left: 12px; bottom: 12px; padding: 6px; display: flex; gap: 2px; }
+  .legend button { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+  .legend button[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .count { right: 12px; bottom: 12px; padding: 6px 10px; color: var(--muted); box-shadow: none; }
+  .stylebar { padding: 8px; display: none; width: 372px; }
+  .stylebar.open { display: block; }
+  .row { display: flex; align-items: center; gap: 4px; }
+  .row + .row { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); gap: 8px; }
+  .tool { width: 26px; height: 26px; display: grid; place-items: center; background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+  .tool:hover { background: var(--hover); }
+  .tool[aria-pressed="true"] { border-color: var(--ink); }
+  .tool .dot { width: 14px; height: 14px; }
+  .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+  .rules { top: 110px; right: 12px; width: 300px; max-height: calc(100% - 170px); overflow: auto; padding: 10px; display: none; }
+  .rules.open { display: block; }
+  .rules h2 { margin: 0 0 2px; font-size: 13px; }
+  .rules p { margin: 0 0 8px; color: var(--muted); }
+  .rule { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--line); }
+  .rule span { flex: 1; }
+  .rule small { display: block; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .node { transition: none; } }
+</style>
+</head>
+<body>
+<svg id="graph" viewBox="0 0 1200 720" role="img" aria-label="A graph of notes"><g id="edges"></g><g id="nodes"></g></svg>
+
+<div class="bar" role="toolbar" aria-label="Graph">
+  <input id="search" type="search" placeholder="Find a note" aria-label="Find a note">
+  <label>Shape <select id="shape"><option>Organic</option><option>Tree</option><option>Radial</option><option>Circle</option><option>Grid</option></select></label>
+  <label>Colour <select id="colour"><option>Group</option><option>One colour</option></select></label>
+  <label>Size <select id="size"><option>Links</option><option>Same size</option></select></label>
+  <label>Spacing <input id="spacing" type="range" min="70" max="130" value="100" aria-label="Spacing, tight to airy"></label>
+  <button class="btn" id="tidy" title="Lay the graph out again. Pinned notes stay where you put them.">Tidy</button>
+  <span class="spacer"></span>
+  <button class="btn" id="undo" title="Ctrl+Z">Undo</button>
+  <button class="btn" id="rulesToggle" aria-expanded="false">Rules</button>
+  <button class="btn" id="theme">Dark</button>
+</div>
+
+<div class="chips" id="chips" role="group" aria-label="Views"></div>
+<div class="legend" id="legend" role="group" aria-label="Groups. Select one to hide or show it."></div>
+<div class="count" id="count"></div>
+
+<div class="stylebar" id="stylebar" role="toolbar" aria-label="Style">
+  <div class="row" id="tools"></div>
+  <div class="row">Applies to <select id="scope" aria-label="Applies to"></select></div>
+</div>
+
+<aside class="rules" id="rules" aria-label="Style rules">
+  <h2>Style rules</h2>
+  <p>The first rule that sets a property wins. A style on one note is a rule too.</p>
+  <div id="ruleList"></div>
+</aside>
+
+<script>
+// A drawing of the proposal: hand-made data, toy layouts, no studio code.
+const GROUPS = { Projects: "--s5", People: "--s2", Journal: "--s4", Reading: "--s6" };
+const NAMES = {
+  Projects: ["Roadmap", "Launch plan", "Pricing", "Onboarding", "Release notes", "Brand kit", "Bugs"],
+  People: ["Amara", "Jonas", "Mei", "Team rituals", "Hiring"],
+  Journal: ["Monday", "Tuesday", "Retro", "Ideas", "Wins", "Questions"],
+  Reading: ["Deep work", "On writing", "Systems", "Typography"],
+};
+const ORPHANS = ["Scratch", "Old draft", "Untitled"];
+const nodes = [], edges = [];
+for (const [group, names] of Object.entries(NAMES)) names.forEach((name, index) => nodes.push({ id: name, group, index }));
+ORPHANS.forEach((name, index) => nodes.push({ id: name, group: null, index }));
+const link = (a, b) => edges.push([a, b]);
+for (const [group, names] of Object.entries(NAMES)) names.slice(1).forEach((name) => link(names[0], name));
+[["Roadmap", "Amara"], ["Roadmap", "Monday"], ["Launch plan", "Jonas"], ["Pricing", "Systems"], ["Retro", "Team rituals"],
+ ["Ideas", "Deep work"], ["Onboarding", "Mei"], ["Wins", "Launch plan"], ["On writing", "Release notes"]].forEach(([a, b]) => link(a, b));
+const degree = Object.fromEntries(nodes.map((n) => [n.id, edges.filter((e) => e.includes(n.id)).length]));
+const neighbours = (id) => edges.filter((e) => e.includes(id)).map(([a, b]) => (a === id ? b : a));
+
+const CENTRE = [600, 380];
+const groupNames = Object.keys(NAMES);
+const LAYOUTS = {
+  Organic(n) {
+    if (!n.group) return [[170, 600], [1040, 610], [1060, 200]][n.index];
+    const [cx, cy] = [[420, 300], [800, 250], [470, 530], [830, 520]][groupNames.indexOf(n.group)];
+    const r = n.index === 0 ? 0 : 38 * Math.sqrt(n.index + 0.8), a = n.index * 2.4;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  },
+  Tree(n) {
+    if (!n.group) return [960 + n.index * 80, 640];
+    const g = groupNames.indexOf(n.group), x0 = 150 + g * 300;
+    return n.index === 0 ? [x0, 230] : [x0 - 110 + ((n.index - 1) % 4) * 74, 330 + Math.floor((n.index - 1) / 4) * 86];
+  },
+  Radial(n) {
+    if (!n.group) return [140 + n.index * 70, 640];
+    const g = groupNames.indexOf(n.group), base = (g / groupNames.length) * Math.PI * 2 - 2.2;
+    const a = n.index === 0 ? base : base + (n.index - (NAMES[n.group].length / 2)) * 0.2;
+    const r = n.index === 0 ? 110 : 250;
+    return [CENTRE[0] + r * Math.cos(a) * 1.35, CENTRE[1] + r * Math.sin(a)];
+  },
+  Circle(n) {
+    const i = nodes.indexOf(n), a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+    return [CENTRE[0] + 400 * Math.cos(a), CENTRE[1] + 250 * Math.sin(a)];
+  },
+  Grid(n) { const i = nodes.indexOf(n); return [260 + (i % 7) * 115, 220 + Math.floor(i / 7) * 110]; },
+};
+
+const state = { shape: "Organic", colour: "Group", size: "Links", spacing: 100, view: "All notes", hidden: new Set(), rules: [], pins: {}, selected: null, query: "" };
+const history = [], saved = [];
+const snapshot = () => JSON.stringify({ rules: state.rules, pins: state.pins });
+const remember = () => { history.push(snapshot()); if (history.length > 50) history.shift(); };
+
+const SIZES = { S: 0.6, M: 1, L: 1.6, XL: 2.4 };
+const SHAPES = ["disc", "square", "diamond", "hexagon"];
+const SWATCHES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
+const ICONS = ["", "⭐", "🚀", "📌", "💡"];
+const matches = (rule, n) => (rule.match.id ? rule.match.id === n.id : rule.match.group === n.group);
+const styleOf = (n, property) => state.rules.find((rule) => matches(rule, n) && rule.style[property] !== undefined)?.style[property];
+
+function position(n) {
+  if (state.pins[n.id]) return state.pins[n.id];
+  const [x, y] = LAYOUTS[state.shape](n), k = state.spacing / 100;
+  return [CENTRE[0] + (x - CENTRE[0]) * k, CENTRE[1] + (y - CENTRE[1]) * k];
+}
+function visible(n) {
+  if (n.group && state.hidden.has(n.group)) return false;
+  if (state.view === "Orphans") return degree[n.id] === 0;
+  if (state.view === "Around this page") { const near = new Set(["Roadmap", ...neighbours("Roadmap")]); [...near].forEach((id) => neighbours(id).forEach((far) => near.add(far))); return near.has(n.id); }
+  return true;
+}
+function outline(shape, r) {
+  if (shape === "square") { const s = r * 0.88; return `M${-s},${-s}H${s}V${s}H${-s}Z`; }
+  if (shape === "diamond") { const d = r * 1.18; return `M0,${-d}L${d},0L0,${d}L${-d},0Z`; }
+  if (shape === "hexagon") return "M" + [0, 1, 2, 3, 4, 5].map((i) => `${(r * 1.08 * Math.cos(Math.PI / 3 * i)).toFixed(1)},${(r * 1.08 * Math.sin(Math.PI / 3 * i)).toFixed(1)}`).join("L") + "Z";
+  return `M${-r},0a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+const el = (tag, attributes = {}, text) => { const node = document.createElementNS(SVG, tag); for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value); if (text !== undefined) node.textContent = text; return node; };
+const $ = (id) => document.getElementById(id);
+const drawn = new Map();
+for (const n of nodes) {
+  const g = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": n.id });
+  g.append(el("path"), el("text", { class: "icon" }), el("text", { class: "label" }), el("circle", { class: "pin", r: 3.2 }));
+  $("nodes").append(g); drawn.set(n.id, g);
+  g.addEventListener("pointerdown", (event) => startDrag(event, n));
+  g.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(n.id); } });
+}
+const lines = edges.map(() => $("edges").appendChild(el("line", { class: "edge" })));
+
+function render() {
+  const at = Object.fromEntries(nodes.map((n) => [n.id, position(n)]));
+  const shown = Object.fromEntries(nodes.map((n) => [n.id, visible(n)]));
+  const q = state.query.toLowerCase();
+  for (const n of nodes) {
+    const g = drawn.get(n.id), [x, y] = at[n.id];
+    const base = state.size === "Links" ? 7 + Math.sqrt(degree[n.id]) * 3.4 : 10;
+    const r = base * (styleOf(n, "size") ?? 1);
+    const token = styleOf(n, "colour") ?? (state.colour === "Group" && n.group ? GROUPS[n.group] : null);
+    g.style.transform = `translate(${x}px, ${y}px)`;
+    g.classList.toggle("gone", !shown[n.id]);
+    g.classList.toggle("dim", Boolean(q) && !n.id.toLowerCase().includes(q));
+    g.classList.toggle("selected", state.selected === n.id);
+    const [path, icon, label, pin] = g.children;
+    path.setAttribute("d", outline(styleOf(n, "shape") ?? "disc", r));
+    path.style.fill = token ? `var(${token})` : "var(--muted)";
+    icon.textContent = styleOf(n, "icon") ?? "";
+    label.textContent = n.id; label.setAttribute("y", r + 14);
+    pin.setAttribute("cx", r * 0.8); pin.setAttribute("cy", -r * 0.8); pin.style.display = state.pins[n.id] ? "" : "none";
+  }
+  edges.forEach(([a, b], i) => {
+    const line = lines[i]; line.setAttribute("x1", at[a][0]); line.setAttribute("y1", at[a][1]); line.setAttribute("x2", at[b][0]); line.setAttribute("y2", at[b][1]);
+    line.style.display = shown[a] && shown[b] ? "" : "none";
+  });
+  const count = nodes.filter((n) => shown[n.id]).length, links = edges.filter(([a, b]) => shown[a] && shown[b]).length;
+  $("count").textContent = `${count} notes, ${links} links`;
+  renderChips(); renderLegend(); renderRules(); placeStyleBar(at);
+}
+
+function renderChips() {
+  const names = ["All notes", "Around this page", "Orphans", ...saved.map((view) => view.name)];
+  $("chips").replaceChildren(...names.map((name) => {
+    const chip = Object.assign(document.createElement("button"), { className: "chip", textContent: name });
+    chip.setAttribute("aria-pressed", String(state.view === name));
+    chip.onclick = () => { const view = saved.find((v) => v.name === name); if (view) Object.assign(state, JSON.parse(view.state), { hidden: new Set(view.hidden) }); state.view = name; syncControls(); render(); };
+    return chip;
+  }), Object.assign(document.createElement("button"), { className: "chip", textContent: "Save this view", onclick: saveView }));
+}
+function saveView() {
+  const name = `View ${saved.length + 1}`;
+  const { shape, colour, size, spacing, rules, pins } = state;
+  saved.push({ name, state: JSON.stringify({ shape, colour, size, spacing, rules, pins }), hidden: [...state.hidden] });
+  state.view = name; render();
+}
+function renderLegend() {
+  $("legend").replaceChildren(...groupNames.map((group) => {
+    const button = document.createElement("button");
+    button.setAttribute("aria-pressed", String(!state.hidden.has(group)));
+    const dot = Object.assign(document.createElement("span"), { className: "dot" });
+    dot.style.background = `var(${state.rules.find((r) => r.match.group === group && r.style.colour)?.style.colour ?? GROUPS[group]})`;
+    button.append(dot, group);
+    button.onclick = () => { state.hidden.has(group) ? state.hidden.delete(group) : state.hidden.add(group); render(); };
+    return button;
+  }));
+}
+function renderRules() {
+  const describe = (style) => Object.entries(style).map(([key, value]) => (key === "colour" ? "colour" : key === "size" ? `size ${Object.keys(SIZES).find((k) => SIZES[k] === value)}` : key === "icon" ? `icon ${value}` : value)).join(", ");
+  $("ruleList").replaceChildren(...(state.rules.length ? state.rules.map((rule, index) => {
+    const row = Object.assign(document.createElement("div"), { className: "rule" });
+    const text = document.createElement("span");
+    text.append(rule.match.id ? `Note “${rule.match.id}”` : `Group ${rule.match.group}`, Object.assign(document.createElement("small"), { textContent: describe(rule.style) }));
+    const remove = Object.assign(document.createElement("button"), { className: "btn", textContent: "Remove", onclick: () => { remember(); state.rules.splice(index, 1); render(); } });
+    row.append(text, remove); return row;
+  }) : [Object.assign(document.createElement("p"), { textContent: "No rules yet. Select a note and give it a colour." })]));
+}
+
+// The style bar: one bar for one note or for everything like it. "Applies to" decides.
+function applyStyle(property, value) {
+  const n = nodes.find((node) => node.id === state.selected); if (!n) return;
+  remember();
+  const match = $("scope").value === "group" && n.group ? { group: n.group } : { id: n.id };
+  let rule = state.rules.find((r) => r.match.id === match.id && r.match.group === match.group);
+  if (!rule) { rule = { match, style: {} }; match.id ? state.rules.unshift(rule) : state.rules.push(rule); }
+  if (value === undefined || rule.style[property] === value) delete rule.style[property]; else rule.style[property] = value;
+  if (!Object.keys(rule.style).length) state.rules.splice(state.rules.indexOf(rule), 1);
+  render();
+}
+function buildTools() {
+  const n = nodes.find((node) => node.id === state.selected); if (!n) return;
+  const tool = (label, pressed, onclick, content) => { const b = Object.assign(document.createElement("button"), { className: "tool", title: label, onclick }); b.setAttribute("aria-label", label); b.setAttribute("aria-pressed", String(pressed)); b.append(content); return b; };
+  const sep = () => Object.assign(document.createElement("span"), { className: "sep" });
+  const dot = (token) => { const d = Object.assign(document.createElement("span"), { className: "dot" }); d.style.background = `var(${token})`; return d; };
+  const glyph = (shape) => { const s = el("svg", { width: 16, height: 16, viewBox: "-9 -9 18 18" }); s.append(el("path", { d: outline(shape, 6.5), fill: "currentColor" })); return s; };
+  $("tools").replaceChildren(
+    ...SWATCHES.map((token, i) => tool(`Colour ${i + 1}`, styleOf(n, "colour") === token, () => applyStyle("colour", token), dot(token))), sep(),
+    ...Object.entries(SIZES).map(([name, k]) => tool(`Size ${name}`, (styleOf(n, "size") ?? 1) === k, () => applyStyle("size", k === 1 ? undefined : k), name)), sep(),
+    ...SHAPES.map((shape) => tool(shape[0].toUpperCase() + shape.slice(1), (styleOf(n, "shape") ?? "disc") === shape, () => applyStyle("shape", shape === "disc" ? undefined : shape), glyph(shape))), sep(),
+    tool("Icon", Boolean(styleOf(n, "icon")), () => applyStyle("icon", ICONS[(ICONS.indexOf(styleOf(n, "icon") ?? "") + 1) % ICONS.length] || undefined), styleOf(n, "icon") || "☺"),
+    tool(state.pins[n.id] ? "Unpin" : "Pin here", Boolean(state.pins[n.id]), () => { remember(); state.pins[n.id] ? delete state.pins[n.id] : (state.pins[n.id] = position(n)); render(); }, "📌"),
+  );
+  const keep = $("scope").value;
+  $("scope").replaceChildren(new Option("this note", "note"), ...(n.group ? [new Option(`every note in ${n.group}`, "group")] : []));
+  if (keep === "group" && n.group) $("scope").value = "group";
+}
+function placeStyleBar(at) {
+  const bar = $("stylebar"), n = nodes.find((node) => node.id === state.selected);
+  bar.classList.toggle("open", Boolean(n) && visible(n)); if (!n) return;
+  buildTools();
+  const point = new DOMPoint(...at[n.id]).matrixTransform($("graph").getScreenCTM());
+  // Beside the note, clear of its label.
+  bar.style.left = `${Math.max(12, Math.min(innerWidth - 384, point.x + 44))}px`;
+  bar.style.top = `${Math.max(104, Math.min(innerHeight - 130, point.y - 48))}px`;
+}
+function select(id) { state.selected = state.selected === id ? null : id; render(); }
+
+// Drag moves a note and leaves it pinned where it is dropped.
+function startDrag(event, n) {
+  const g = drawn.get(n.id), from = [event.clientX, event.clientY], inverse = $("graph").getScreenCTM().inverse();
+  let moved = false; g.setPointerCapture(event.pointerId);
+  const move = (e) => {
+    if (!moved && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 4) return;
+    if (!moved) { moved = true; remember(); g.classList.add("dragging"); }
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(inverse); state.pins[n.id] = [p.x, p.y]; render();
+  };
+  const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.classList.remove("dragging"); if (!moved) select(n.id); };
+  g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+}
+
+function syncControls() { $("shape").value = state.shape; $("colour").value = state.colour; $("size").value = state.size; $("spacing").value = state.spacing; }
+function undo() { const last = history.pop(); if (!last) return; Object.assign(state, JSON.parse(last)); render(); }
+$("shape").onchange = (e) => { state.shape = e.target.value; render(); };
+$("colour").onchange = (e) => { state.colour = e.target.value; render(); };
+$("size").onchange = (e) => { state.size = e.target.value; render(); };
+$("spacing").oninput = (e) => { state.spacing = Number(e.target.value); render(); };
+$("search").oninput = (e) => { state.query = e.target.value; render(); };
+$("tidy").onclick = () => render();
+$("undo").onclick = undo;
+$("rulesToggle").onclick = (e) => { const open = $("rules").classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", String(open)); };
+$("theme").onclick = (e) => { const dark = document.documentElement.dataset.theme !== "dark"; document.documentElement.dataset.theme = dark ? "dark" : "light"; e.currentTarget.textContent = dark ? "Light" : "Dark"; };
+$("graph").addEventListener("pointerdown", (e) => { if (e.target === e.currentTarget && state.selected) { state.selected = null; render(); } });
+addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); undo(); } if (e.key === "Escape" && state.selected) { state.selected = null; render(); } });
+addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>
